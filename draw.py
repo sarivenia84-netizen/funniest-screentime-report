@@ -40,8 +40,14 @@ date_bbox = draw.textbbox((0, 0), date_text, font=small_font)
 date_width = date_bbox[2] - date_bbox[0]
 date_height = date_bbox[3] - date_bbox[1]
 date_x = (canvas_width - date_width) // 2
-date_y = status_y - date_height - 8
+date_y = status_y - date_height - 4
 draw.text((date_x, date_y), date_text, fill=(100, 100, 100), font=small_font)
+
+# Status bar text height for margin calculations
+status_text_h = status_bbox[3] - status_bbox[1]
+
+# Minimum left margin for bar chart labels (prevents labels going off-canvas)
+min_left_margin = 30
 
 # Signal/wifi/battery icons on right top - geometric simple icons
 # Signal icon
@@ -59,7 +65,7 @@ wifi_y = 42
 for i in range(2):
     draw.rectangle([wifi_x + i * 18, wifi_y, wifi_x + 15 + i * 18, wifi_y + 6], fill=(0, 0, 0))
 
-# Battery icon - 4% 
+# Battery icon - 4%
 battery_x = canvas_width - 20
 battery_y = 35
 # Battery outline
@@ -69,22 +75,48 @@ fill_width = 4
 draw.rectangle([battery_x - 15, battery_y, battery_x - 15 + fill_width, battery_y + 8], fill=(0, 0, 0))
 
 # ========== HEADER ==========
-# "Screen Time" small gray text
+# "Screen Time" small gray text - positioned below status bar with margin
 header_label = "Screen Time"
 header_bbox = draw.textbbox((0, 0), header_label, font=small_font)
 header_width = header_bbox[2] - header_bbox[0]
 header_height = header_bbox[3] - header_bbox[1]
 header_x = (canvas_width - header_width) // 2
-header_y = header_bbox[3] + 40
+# Move below status bar with adequate margin: status at y=40, status height ~120,
+# so start below at ~170 with margin to prevent touching status bar
+header_margin = 24
+header_y = status_y + status_text_h + header_margin
 draw.text((header_x, header_y), header_label, fill=(150, 150, 150), font=small_font)
 
-# "Weekly Report — a new personal record." large title
+# "Weekly Report — a new personal record." large title - below header with margin
 title_text = "Weekly Report — a new personal record."
 title_bbox = draw.textbbox((0, 0), title_text, font=font)
 title_width = title_bbox[2] - title_bbox[0]
 title_height = title_bbox[3] - title_bbox[1]
+
+# Reduce font size if title is too wide for the 1170px canvas
+if title_width > canvas_width - 80:  # leave some margin on sides
+    # Try smaller font sizes
+    for smaller_font_size in [90, 72, 56, 40]:
+        try:
+            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", smaller_font_size)
+        except Exception:
+            title_font = ImageFont.load_default()
+        title_bbox_new = draw.textbbox((0, 0), title_text, font=title_font)
+        title_width_new = title_bbox_new[2] - title_bbox_new[0]
+        if title_width_new <= canvas_width - 80:
+            font = title_font  # reassign font for subsequent use
+            break
+    else:
+        # Still too wide, use smallest available
+        font = ImageFont.load_default()
+        title_font = font
+else:
+    title_font = font
+
 title_x = (canvas_width - title_width) // 2
-title_y = header_y + header_height + 20
+# Title below header with adequate margin (24px) to prevent touching header
+title_margin = 24
+title_y = header_y + header_height + title_margin
 draw.text((title_x, title_y), title_text, fill=(0, 0, 0), font=font)
 
 # ========== HORIZONTAL BAR CHART ==========
@@ -119,7 +151,7 @@ for i, (label, duration_str, color) in enumerate(bar_data):
     bar_width = max(bar_width, 50)
     
     # Bar position - rounded rectangle
-    bar_x = 100
+    bar_x = 80  # increased from 100 with left margin
     bar_x2 = bar_x + bar_width
     bar_y2 = bar_y + bar_height
     
@@ -140,7 +172,8 @@ for i, (label, duration_str, color) in enumerate(bar_data):
     # Label on the left
     label_bbox = draw.textbbox((0, 0), label, font=small_font)
     label_width = label_bbox[2] - label_bbox[0]
-    label_x = bar_x - label_width - 10
+    # Ensure minimum left margin so label doesn't go off-canvas
+    label_x = max(bar_x - label_width - min_left_margin, min_left_margin)
     label_y = bar_y + (bar_height - label_bbox[3] + label_bbox[1]) // 2
     draw.text((label_x, label_y), label, fill=(0, 0, 0), font=small_font)
     

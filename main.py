@@ -1,0 +1,1 @@
+import draw  # This will execute draw.py's module-level code, generating screenshot.png
